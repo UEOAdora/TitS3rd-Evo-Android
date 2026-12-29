@@ -1,0 +1,15 @@
+{
+  "name": "brook-android",
+  "version": "0.7.0",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test tools/*.test.mjs",
+    "resources": "node tools/resources.mjs"
+  },
+  "dependencies": {
+    "gltf-validator": "2.0.0-dev.3.10"
+  }
+}

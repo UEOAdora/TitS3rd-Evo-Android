@@ -1,0 +1,23 @@
+import fs from 'node:fs';
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {links} from './scene-links.mjs';
+test('scene metadata and voice candidates preserve collisions and malformed files',t=>{
+  const root=fs.mkdtempSync(join(tmpdir(),'brook-links-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const put=(name,data='')=>fs.writeFileSync(join(root,name),data);
+  const s=Buffer.alloc(114);
+  for(let p=66;p<=86;p+=4)s.writeUInt16LE(100,p);
+  s[90]=104;s[92]=100;s[96]=102;s[98]=2;s[102]=100;
+  s.write('@FileName',104);
+  put('test.bin',s);put('bad.bin');
+  put('TEST.mbin',Buffer.concat([Buffer.from([1,0,0,0,2,0,0,0,0,0,0,0,0,20,0,65,0]),Buffer.from('#012J#123V#3V\0')]));
+  put('v12.at9');put('other0012.AT9');put('123.at9');
+  const {details,scripts,errors}=links(root);
+  assert.deepEqual(details[0].functions,[{start:100,end:102}]);
+  assert.equal(errors.length,1);
+  assert.equal(scripts[0].scene.status,'candidate');
+  assert.deepEqual(scripts[0].lines[0].voices.map(v=>v.status),['ambiguous','candidate','missing']);
+});

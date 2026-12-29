@@ -1,0 +1,11 @@
+map 2 glb 10 5 -4 0 1.57
+model ridge.glb
+block -3.48 -1.96 -2.92 -1.40
+block -10 -5 -2 -2.46
+block 2 -5 10 -2.46
+block -10 3.1 -2 5
+block 2 3.1 10 5
+block 5.32 -2.40 6.38 -1.32
+block 8.12 -2.40 9.18 -1.32
+trigger npc 4.4 0 1.85 ridgeTalk
+trigger leave -8.4 0 2.0 ridgeExit

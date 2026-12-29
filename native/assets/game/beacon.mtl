@@ -1,0 +1,9 @@
+newmtl amber
+Kd 1 0.65 0.21
+newmtl sun
+Kd 1 0.92 0.58
+newmtl copper
+Kd 0.88 0.39 0.19
+newmtl slate
+Kd 0.15 0.28 0.31
+map_Kd inlay.png

@@ -1,0 +1,282 @@
+{
+  "functions": [
+    {
+      "index": 0,
+      "instructions": [
+        {
+          "offset": 100,
+          "name": "If",
+          "args": [
+            [
+              {
+                "op": "flag",
+                "id": 5
+              }
+            ],
+            {
+              "label": 120
+            }
+          ]
+        },
+        {
+          "offset": 107,
+          "name": "EvoVoiceLine",
+          "args": [
+            1
+          ]
+        },
+        {
+          "offset": 110,
+          "name": "TextTalk",
+          "args": [
+            8,
+            []
+          ]
+        },
+        {
+          "offset": 115,
+          "name": "Return",
+          "args": []
+        },
+        {
+          "offset": 120,
+          "name": "Call",
+          "args": [
+            256
+          ]
+        },
+        {
+          "offset": 124,
+          "name": "FlagSet",
+          "args": [
+            5
+          ]
+        },
+        {
+          "offset": 127,
+          "name": "Return",
+          "args": []
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "instructions": [
+        {
+          "offset": 128,
+          "name": "Call",
+          "args": [
+            1
+          ]
+        },
+        {
+          "offset": 130,
+          "name": "Sleep",
+          "args": [
+            180
+          ]
+        },
+        {
+          "offset": 135,
+          "name": "EvoVoiceLine",
+          "args": [
+            0
+          ]
+        },
+        {
+          "offset": 138,
+          "name": "TextTalk",
+          "args": [
+            8,
+            []
+          ]
+        },
+        {
+          "offset": 141,
+          "name": "Call",
+          "args": [
+            769
+          ]
+        },
+        {
+          "offset": 142,
+          "name": "Return",
+          "args": []
+        }
+      ]
+    }
+  ],
+  "linked": {
+    "dialogue": [
+      {
+        "funcIndex": 1,
+        "offset": 138,
+        "mbinIndex": 0,
+        "speaker": "小满",
+        "text": "你也听见风铃了吗？穿过朱红色的门，就能看见远处的海。要回溪谷，走到桥西的渡口就好。"
+      },
+      {
+        "funcIndex": 0,
+        "offset": 110,
+        "mbinIndex": 1,
+        "speaker": "小满",
+        "text": "海风又起了。西边的渡口还有一班船，别错过啦。"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "functions": [
+        {
+          "index": 0,
+          "instructions": [
+            {
+              "offset": 10,
+              "name": "Var",
+              "args": [
+                6,
+                [
+                  {
+                    "op": "const",
+                    "value": 1
+                  },
+                  {
+                    "op": "ass",
+                    "sym": "+="
+                  }
+                ]
+              ]
+            },
+            {
+              "offset": 20,
+              "name": "If",
+              "args": [
+                [
+                  {
+                    "op": "var",
+                    "id": 6
+                  },
+                  {
+                    "op": "const",
+                    "value": 1
+                  },
+                  {
+                    "op": "bin",
+                    "sym": "=="
+                  }
+                ],
+                {
+                  "label": 80
+                }
+              ]
+            },
+            {
+              "offset": 30,
+              "name": "ForkFunc",
+              "args": [
+                8,
+                0,
+                256
+              ]
+            },
+            {
+              "offset": 40,
+              "name": "ForkFunc",
+              "args": [
+                8,
+                1,
+                512
+              ]
+            },
+            {
+              "offset": 50,
+              "name": "ForkWait",
+              "args": [
+                8,
+                0
+              ]
+            },
+            {
+              "offset": 60,
+              "name": "ForkWait",
+              "args": [
+                8,
+                1
+              ]
+            },
+            {
+              "offset": 80,
+              "name": "Return",
+              "args": []
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "instructions": [
+            {
+              "offset": 90,
+              "name": "CamZoom",
+              "args": [
+                1260,
+                400
+              ]
+            },
+            {
+              "offset": 100,
+              "name": "Return",
+              "args": []
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "instructions": [
+            {
+              "offset": 110,
+              "name": "CamRotate",
+              "args": [
+                -14,
+                400
+              ]
+            },
+            {
+              "offset": 120,
+              "name": "Return",
+              "args": []
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "instructions": [
+            {
+              "offset": 150,
+              "name": "CamZoom",
+              "args": [
+                1000,
+                0
+              ]
+            },
+            {
+              "offset": 160,
+              "name": "CamRotate",
+              "args": [
+                0,
+                0
+              ]
+            },
+            {
+              "offset": 170,
+              "name": "Return",
+              "args": []
+            }
+          ]
+        }
+      ],
+      "linked": {
+        "dialogue": []
+      }
+    }
+  ]
+}
