@@ -46,6 +46,7 @@ struct World{
     }
     int mapId=0,line=0,lineLength=100,pc=-1,budget=0;
     std::array<int,16> vars{};
+    ScenarioState scenario;
     float x=0,z=0,face=0,travel=0,yaw=0,zoom=1,reveal=0,anim=0,delay=0;
     bool moving=false,running=false,fault=false;
     Point npcPos,from,to;
@@ -56,24 +57,105 @@ struct World{
     std::string slot;
     explicit World(Content c=Content(localContent)):data(std::move(c)){home();}
     const Layout& layout()const{return data.maps[mapId];}
+    bool interior()const{return mapId>=4&&layout().episode>=0;}
+    float cameraYaw()const{return yaw+(interior()?3.14159265f:0.f);}
     bool inside()const{return mapId==1;}
     bool opened()const{return vars[0]!=0;}
     bool delivered()const{return vars[1]!=0;}
     void warp(int id,float a,float b,float angle){
         mapId=id;x=a;z=b;elevation=layout().terrain?layout().terrain->floorAt(a,b):0;face=angle;yaw=0;anim=0;
-        npcPos=layout().find(Talk)->p;
+        retreatLeft=0;
+        scenario.system[66]=std::max(0,layout().episode);
+        npcPos=layout().firstActor();
     }
     void home(){
         const auto& m=data.maps[0];
         tracks.clear();tween=false;depth=0;warp(0,m.spawn.x,m.spawn.z,m.facing);
         travel=delay=duration=reveal=0;zoom=1;pc=-1;line=0;
     }
+    bool residentsVisible()const{
+        static const Expression guard{{"a66","n26","=="}};
+        return layout().episode>=0&&guard.eval(vars,scenario);
+    }
     const Trigger* nearby()const{
+        if(layout().episode>=0){
+            const Trigger* best=nullptr;
+            for(auto& t:layout().triggers){
+                if(t.kind==Talk&&!residentsVisible())continue;
+                float d=hypotf(x-t.p.x,z-t.p.z);
+                if(fabsf(elevation-t.y)<1.f&&d<t.radius&&(!best||d<hypotf(x-best->p.x,z-best->p.z)))best=&t;
+            }
+            if(!best)for(auto& t:layout().routes){
+                float d=hypotf(x-t.p.x,z-t.p.z);
+                if(fabsf(elevation-t.y)<1.f&&d<t.radius&&(!best||d<hypotf(x-best->p.x,z-best->p.z)))best=&t;
+            }
+            return best;
+        }
         for(auto& t:layout().triggers)
             if(hypotf(x-t.p.x,z-t.p.z)<t.radius)return &t;
         return nullptr;
     }
-    Action action()const{auto t=nearby();return t?t->kind:None;}
+    // Local preview shortcut. Select a walkable position on the target's layer.
+    size_t gateIndex=0,escalatorIndex=0;
+    // One 0.5 m step per 40 frames at 30 fps. Drift is an approximation.
+    float conveyor()const{
+        if((mapId!=2&&mapId!=3)||layout().episode<0||x< -9.8f||x>6.25f)return 0;
+        if(fabsf(z-56.5f)<1.25f)return -.375f;
+        if(fabsf(z-61.5f)<1.25f)return .375f;
+        return 0;
+    }
+    Point retreat{};
+    float retreatLeft=0;
+    bool nextInteraction(bool routes=false){
+        auto& m=layout();
+        auto current=nearby();
+        auto& list=routes?m.routes:m.triggers;
+        if(list.empty())return false;
+        size_t index=0;
+        for(size_t j=0;j<list.size();j++)if(current==&list[j])index=(j+1)%list.size();
+        auto& t=list[index];
+        float oldX=x,oldZ=z,oldY=elevation;
+        for(float fraction:{.86f,.68f,.5f,.3f})for(int i=0;i<16;i++){
+            float a=(i-3)*.39269908f;
+            float u=t.p.x+t.radius*fraction*sinf(a),v=t.p.z+t.radius*fraction*cosf(a),h;
+            if(!m.walk(u,v,t.y)||!m.terrain->sample(u,v,h,t.y)||fabsf(h-t.y)>.75f)continue;
+            x=u;z=v;elevation=h;
+            if(nearby()==&t){face=atan2f(t.p.x-x,t.p.z-z);yaw=0;return true;}
+        }
+        x=oldX;z=oldZ;elevation=oldY;
+        return false;
+    }
+    Action action()const{
+        auto t=nearby();
+        if(t&&t->kind==Enter&&(t->label.rfind("route",0)==0||t->label.rfind("back",0)==0))return Leave;
+        return t?t->kind:None;
+    }
+    bool previewAt(float u,float v,float angle){
+        float h;
+        if(!layout().walk(u,v)||!layout().terrain->sample(u,v,h))return false;
+        x=u;z=v;elevation=h;yaw=0;face=angle;return true;
+    }
+    // EN2 points often lie on a wall or on the boundary of a walkable triangle.
+    // Search only on the indicated layer, preferring the side facing into the room.
+    bool land(const Op& op){
+        auto& m=data.maps.at(op.a);
+        for(int ring=0;ring<=16;ring++)for(int j=0;j<(ring?24:1);j++){
+            float angle=op.value+((j%2)?1:-1)*((j+1)/2)*.26179939f;
+            float u=op.x+.125f*ring*sinf(angle),v=op.z+.125f*ring*cosf(angle),h;
+            if(!m.terrain->sample(u,v,h,op.layer)||fabsf(h-op.layer)>.8f||!m.walk(u,v,h))continue;
+            warp(op.a,u,v,op.value);elevation=h;
+            return true;
+        }
+        return false;
+    }
+    void checkGates(){
+        if(scenario.system[66]!=26)return;
+        for(auto& g:layout().gates){
+            if(x<g.lo.x||x>g.hi.x||z<g.lo.z||z>g.hi.z||elevation<g.lo.y-.05f||elevation>g.hi.y)continue;
+            retreat=g.push;retreatLeft=.75f;
+            pc=data.labels.at(g.label);budget=256;run(0);return;
+        }
+    }
     void run(float dt){
         if(tween){if(!cameraTrack.advance(dt,yaw,zoom))return;tween=false;}
         if(!tracks.empty())tickTracks(dt);
@@ -97,13 +179,13 @@ struct World{
         }
         while(pc>=0){
             if(--budget<0||pc>=int(data.code.size())){
-                fault=true;tracks.clear();pc=-1;depth=0;fade=0;npcPos=layout().find(Talk)->p;return;
+                fault=true;tracks.clear();pc=-1;depth=0;fade=0;npcPos=layout().firstActor();return;
             }
             auto& op=data.code[pc++];
             switch(op.type){
             case Op::Eval:case Op::Unless:
                 try{
-                    int result=op.expr.eval(vars);
+                    int result=op.expr.eval(vars,scenario);
                     if(op.type==Op::Eval){
                         if(result< -100000||result>100000)budget=0;else vars[op.a]=result;
                     }else if(!result)pc=data.labels.at(op.target);
@@ -135,12 +217,16 @@ struct World{
             case Op::Jump:pc=data.labels.at(op.target);break;
             case Op::Move:from=npcPos;to={op.x,op.z};duration=delay=op.value;return;
             case Op::Wait:delay=op.value;return;
+            case Op::Land:
+                if(!data.maps[op.a].terrain){request=op.a;--pc;++budget;return;}
+                if(!land(op))budget=0;
+                break;
             case Op::Warp:
                 if(op.a>=2&&!data.maps[op.a].terrain){request=op.a;--pc;++budget;return;}
                 if(!data.maps[op.a].walk(op.x,op.z)){budget=0;break;}
                 warp(op.a,op.x,op.z,op.value);break;
             case Op::Say:line=op.a;reveal=0;return;
-            case Op::End:tracks.clear();depth=0;trial=false;fade=0;pc=-1;npcPos=layout().find(Talk)->p;return;
+            case Op::End:tracks.clear();depth=0;trial=false;fade=0;pc=-1;npcPos=layout().firstActor();return;
             }
         }
     }
@@ -187,7 +273,8 @@ struct World{
         if(tab==5)notice=load()?3:4;
     }
     int uiStatus()const{
-        return 32768*(mapId>=2)+65536*(vars[5]!=0)+inside()+2*opened()+4*delivered()+8*menu+16*boots+32*fast+64*tab+512*notice+4096*soundLevel+16384*(vars[4]>0);
+        auto door=mapId==2?nearby():nullptr;
+        return (door?(door->destination<<24):0)+(data.maps.size()>3?(mapId<<17):0)+32768*(mapId>=2)+65536*(vars[5]!=0)+inside()+2*opened()+4*delivered()+8*menu+16*boots+32*fast+64*tab+512*notice+4096*soundLevel+16384*(vars[4]>0);
     }
     void step(pad::State s,float dt){
         using namespace pad;
@@ -214,8 +301,34 @@ struct World{
             return;
         }
         if(pc>=0){run(dt);return;}
+        if(retreatLeft>0){
+            float part=std::min(dt,retreatLeft);
+            float u=x+retreat.x*part/.75f,v=z+retreat.z*part/.75f,h;
+            if(layout().walk(u,v,elevation)&&layout().terrain->sample(u,v,h,elevation)){
+                x=u;z=v;elevation=h;
+            }
+            retreatLeft-=part;return;
+        }
         if((pressed&(1u<<27))&&data.maps.size()>2){
             pc=data.labels.at(layout().terrain?layout().exit:data.maps[2].entry);budget=256;run(0);return;
+        }
+        if(layout().episode>=0){
+            if(pressed&Trial){nextInteraction();return;}
+            if(pressed&Audio){nextInteraction(true);return;}
+            if(mapId>2&&(pressed&((1u<<26)|(1u<<28))))return;
+            if(pressed&(1u<<26)){
+                auto& gates=layout().gates;
+                if(!gates.empty()){
+                    auto& g=gates[gateIndex++%gates.size()];
+                    previewAt((g.lo.x+g.hi.x)*.5f+g.push.x,(g.lo.z+g.hi.z)*.5f+g.push.z,atan2f(-g.push.x,-g.push.z));
+                }
+                return;
+            }
+            if(pressed&(1u<<28)){
+                if(escalatorIndex++%2)previewAt(-9.6f,61.5f,1.57f);
+                else previewAt(5.95f,56.5f,-1.57f);
+                return;
+            }
         }
         if(pressed&Audio){soundLevel=(soundLevel+1)%4;return;}
         if((pressed&(Trial|(1u<<26)|(1u<<28)))||(pressed&L&&s.held&R)||(pressed&R&&s.held&L)){
@@ -235,11 +348,13 @@ struct World{
         zoom=std::clamp(zoom+dt*(!!(s.held&Triangle)-!!(s.held&Square)),.8f,1.65f);
         float u=!!(s.held&Right)-!!(s.held&Left),v=!!(s.held&Down)-!!(s.held&Up);
         if(!u&&!v){u=s.x;v=s.y;}
-        float dx=u*cosf(yaw)+v*sinf(yaw),dz=v*cosf(yaw)-u*sinf(yaw);
+        float aView=cameraYaw();
+        float dx=u*cosf(aView)+v*sinf(aView),dz=v*cosf(aView)-u*sinf(aView);
         float scale=dt*((s.held&Cross)?(boots?6.9f:6.f):3.4f)/std::max(1.f,hypotf(dx,dz));
         if(dx||dz)face=atan2f(dx,dz);
         float a=x,b=z;
-        int steps=layout().terrain?std::max(1,int(ceilf(hypotf(dx,dz)*scale/.09f))):1;
+        float drift=conveyor()*dt;
+        int steps=layout().terrain?std::max(1,int(ceilf((hypotf(dx,dz)*scale+fabsf(drift))/.09f))):1;
         auto advance=[&](float tx,float tz){
             float h=0;
             if(!layout().walk(tx,tz,elevation))return;
@@ -247,16 +362,17 @@ struct World{
             x=tx;z=tz;elevation=h;
         };
         for(int i=0;i<steps;i++){
-            advance(x+dx*scale/steps,z);
+            advance(x+(dx*scale+drift)/steps,z);
             advance(x,z+dz*scale/steps);
         }
         float d=hypotf(x-a,z-b);
-        travel+=d;moving=d>.00001f;running=moving&&(s.held&Cross);
+        if(d>0&&!layout().gates.empty())checkGates();
+        travel+=d;moving=d>.00001f&&(dx||dz);running=moving&&(s.held&Cross);
         if(wasMoving!=moving||wasRunning!=running)anim=0;
         anim+=dt;
     }
     const SpritePose& pose()const{return data.atlas.at(moving?(running?2:1):0,direction(),anim);}
-    int direction()const{return (int(lroundf((face-yaw)*1.27323954f))+8)%8;}
+    int direction()const{return (int(lroundf((face-cameraYaw())*1.27323954f))+16)%8;}
     const Motion& motion()const{return data.clips[moving?(running?2:1):0];}
     int frame(float)const{return motion().frame(anim);}
 };

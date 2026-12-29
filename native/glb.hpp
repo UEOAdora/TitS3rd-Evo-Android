@@ -15,7 +15,8 @@ struct SurfaceVertex{P p;float r,g,b,a,u,v;};
 #include "skin.hpp"
 struct Terrain{
     std::vector<SkinRig> rigs;
-    struct Range{int first,count,image;float cutoff;bool blend;bool cover=false;};
+    struct Range{int first,count,image;float cutoff;bool blend;bool cover=false;
+        P delta{};float cycle=0;};
     struct Face{P a,b,c;float inv;};
     std::vector<Face> ground;
     std::vector<SurfaceVertex> vertices;
@@ -44,7 +45,26 @@ struct Terrain{
         }
         return true;
     }
-    explicit Terrain(const std::string& bytes){
+    struct Placement{std::string file;P pos{};float yaw=0;int direction=0;};
+    void place(const Terrain& prop,const Placement& at,int textureBase){
+        int first=int(vertices.size());
+        // Static skinning has already been applied by the Terrain constructor.
+        for(const auto& rig:prop.rigs)need(rig.tracks.empty(),"animated prop rig");
+        need(vertices.size()+prop.vertices.size()<=3000000,"prop budget");
+        float a=at.yaw*.01745329252f,c=cosf(a),s=sinf(a);
+        for(auto v:prop.vertices){
+            auto p=v.p;
+            v.p={at.pos.x+c*p.x+s*p.z,at.pos.y+p.y,at.pos.z-s*p.x+c*p.z};
+            vertices.push_back(v);
+        }
+        for(auto r:prop.draws){
+            r.first+=first;
+            if(r.image>=0)r.image+=textureBase;
+            r.cycle*=at.direction;
+            draws.push_back(r);
+        }
+    }
+    explicit Terrain(const std::string& bytes,bool prop=false,bool escalator=false){
         cgltf_options options{};
         options.type=cgltf_file_type_glb;
         cgltf_data* raw=nullptr;
@@ -58,6 +78,7 @@ struct Terrain{
         for(size_t i=0;i<d.nodes_count;i++){
             auto& n=d.nodes[i];
             if(!n.mesh)continue;
+            if(prop&&n.name&&std::string(n.name).rfind("ED_atari",0)==0)continue;
             auto root=&n;
             for(int level=0;root->parent;level++){need(level<128,"node depth");root=root->parent;}
             if(d.scene&&std::find(d.scene->nodes,d.scene->nodes+d.scene->nodes_count,root)==d.scene->nodes+d.scene->nodes_count)continue;
@@ -80,6 +101,21 @@ struct Terrain{
                 const size_t count=prim.indices?prim.indices->count:pos->count;
                 need(count&&count%3==0&&count<=3000000-vertices.size(),"GLB vertex budget");
                 Range r{int(vertices.size()),int(count),-1,0,false};
+                // The two escalators share a linear, two-key translation per step.
+                if(escalator&&d.animations_count){
+                    auto& clip=d.animations[0];
+                    for(size_t ci=0;ci<clip.channels_count;ci++){
+                        auto& channel=clip.channels[ci];
+                        if(channel.target_node!=&n||channel.target_path!=cgltf_animation_path_type_translation)continue;
+                        auto& anim=*channel.sampler;
+                        float start[3],end[3];
+                        need(anim.input->count==2&&anim.output->count==2&&
+                             cgltf_accessor_read_float(anim.input,1,&r.cycle,1)&&r.cycle>0&&
+                             cgltf_accessor_read_float(anim.output,0,start,3)&&
+                             cgltf_accessor_read_float(anim.output,1,end,3),"step animation");
+                        r.delta={end[0]-start[0],end[1]-start[1],end[2]-start[2]};
+                    }
+                }
                 r.cover=n.name&&(std::string(n.name)=="Walk_Bridge"||std::string(n.name)=="BridgeRails");
                 float factor[4]={1,1,1,1};
                 if(auto mat=prim.material){

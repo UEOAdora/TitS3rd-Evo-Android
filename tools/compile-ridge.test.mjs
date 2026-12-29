@@ -36,3 +36,14 @@ test('invalid postfix expression fails before packaging',()=>{
  data.modules[0].functions[0].instructions[1].args[0]=[{op:'bin',sym:'+'}];
  assert.throws(()=>compile(data),/function 0 @20 If/);
 });
+test('scenario state reads compile with distinct namespaces and bounded IDs',()=>{
+ const data=example(),args=data.functions[0].instructions[0].args;
+ args[0]=[{op:'attr',id:66},{op:'const',value:26},{op:'bin',sym:'=='}];
+ assert.match(compile(data).story,/unless evo0_120 3 a66 n26 ==/);
+ args[0]=[{op:'charAttr',charId:65535,attr:255},{op:'global',id:255},{op:'bin',sym:'!='}];
+ assert.match(compile(data).story,/unless evo0_120 3 c16777215 g255 !=/);
+ for(const atom of [{op:'attr',id:-1},{op:'global',id:256},{op:'charAttr',charId:65536,attr:0},{op:'charAttr',charId:4,attr:256},{op:'charAttr',charId:1.5,attr:0}]){
+   args[0]=[atom];
+   assert.throws(()=>compile(data),/function 0 @/);
+ }
+});

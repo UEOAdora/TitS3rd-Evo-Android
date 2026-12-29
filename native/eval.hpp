@@ -5,14 +5,31 @@
 #include <vector>
 #include <limits>
 #include <stdexcept>
+#include <map>
+struct ScenarioState{
+    std::array<int,256> system{},globals{};
+    // Sparse character attributes keyed by (u16 character ID << 8) | u8 attribute.
+    std::map<unsigned,int> character;
+};
 struct Expression{
     std::vector<std::string> tokens;
-    int eval(const std::array<int,16>& vars)const{
+    int eval(const std::array<int,16>& vars,const ScenarioState& state={})const{
         std::array<int64_t,32> stack{};int n=0;
         auto fail=[](){throw std::runtime_error("invalid VM expression");};
         for(const auto& op:tokens){
             if(op.empty())fail();
-            if(op[0]=='v'||op[0]=='f'||(op[0]=='n'&&op!="neg")){
+            if(op[0]=='a'||op[0]=='g'||op[0]=='c'){
+                if(n==32||op.size()<2||op.find_first_not_of("0123456789",1)!=std::string::npos)fail();
+                auto k=std::stoul(op.substr(1));
+                if(op[0]=='c'){
+                    if(k>0xffffff)fail();
+                    auto it=state.character.find(k);
+                    stack[n++]=it==state.character.end()?0:it->second;
+                }else{
+                    if(k>255)fail();
+                    stack[n++]=op[0]=='a'?state.system[k]:state.globals[k];
+                }
+            }else if(op[0]=='v'||op[0]=='f'||(op[0]=='n'&&op!="neg")){
                 if(n==32)fail();
                 size_t len;auto k=std::stoll(op.substr(1),&len);
                 if(len+1!=op.size())fail();

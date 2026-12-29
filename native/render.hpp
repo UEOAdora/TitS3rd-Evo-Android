@@ -211,11 +211,11 @@ struct Renderer{
     EGLSurface surface=EGL_NO_SURFACE;
     EGLContext context=EGL_NO_CONTEXT;
     GLuint program=0,buffers[2]{};
-    GLint camera=-1,player=-1;
+    GLint camera=-1,player=-1,cutaway=-1;
     int count=0;
     Mesh dynamic;
     TerrainGpu terrain;
-    GLint cutoff=-1;
+    GLint cutoff=-1,stepOffset=-1;
     void stop(){
         if(eglGetCurrentContext()==context&&context)terrain.release();else terrain=TerrainGpu{};
         surfaceMap=0;
@@ -258,16 +258,22 @@ layout(location=1) in vec4 rgba;
 layout(location=2) in vec2 tree;
 uniform vec4 cam;
 uniform vec2 player;
+uniform vec2 cutaway;
+uniform vec3 stepOffset;
+out highp vec4 localView;
 uniform vec2 rotation;
 uniform int mode;
 out vec2 uv;
 out vec4 tint;
 void main(){
-  vec3 q=p-vec3(cam.x,0.,cam.y);
+  vec3 q=p+stepOffset-vec3(cam.x,0.,cam.y);
   uv=tree;
   mat2 turn=mat2(rotation.x,rotation.y,-rotation.y,rotation.x);
   q.xz=turn*q.xz;
   vec2 d=turn*(tree-player);
+  vec2 rel=turn*(p.xz-player);
+  float h=p.y-cutaway.y;
+  localView=vec4(rel.x,h*.74-rel.y*.67-.65,cutaway.x*(.74*rel.y+.67*h),h);
   float cover=(1.-smoothstep(.75,1.65,abs(d.x)))*smoothstep(0.,.65,d.y)*(1.-smoothstep(3.,4.6,d.y));
   if(mode==0)q.y*=1.-.90*cover;
   if(cam.w>0.) gl_Position=vec4(q.x*cam.z,(q.y*.74-q.z*.67)*cam.w,-(.74*q.z+.67*q.y)/56.,1.);
@@ -281,9 +287,18 @@ uniform sampler2D atlas;
 uniform float cutoff;
 uniform highp int mode;
 in highp vec2 uv;
+in highp vec4 localView;
 void main(){
   color=mode==1?texture(atlas,uv)*tint:tint;
   if(mode>=2){
+    // Reveal the area around the player only when foreground geometry covers it.
+    if(localView.z>0.55&&localView.w>.42){
+      float r=length(localView.xy*vec2(.82,1.));
+      if(r<2.5){
+        float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+        if(r<1.85+noise*.65)discard;
+      }
+    }
     color=vec4(tint.rgb*tint.a,tint.a);
     if(mode==3||mode==5) color*=texture(atlas,uv);
     if(mode>=4)color*=.19;
@@ -293,6 +308,7 @@ void main(){
 )"))return false;
         glLinkProgram(program);GLint linked;glGetProgramiv(program,GL_LINK_STATUS,&linked);
         if(!linked)return false;
+        cutaway=glGetUniformLocation(program,"cutaway");
         glUseProgram(program);player=glGetUniformLocation(program,"player");camera=glGetUniformLocation(program,"cam");
         glGenBuffers(2,buffers);glBindBuffer(GL_ARRAY_BUFFER,buffers[0]);
         geometry(w);
@@ -326,6 +342,7 @@ void main(){
         glBufferData(GL_ARRAY_BUFFER,count*sizeof(Vertex),scene.v.data(),GL_STATIC_DRAW);
     }
     bool setupTextures(){
+        stepOffset=glGetUniformLocation(program,"stepOffset");
         cutoff=glGetUniformLocation(program,"cutoff");
         textureMode=glGetUniformLocation(program,"mode");
         rotation=glGetUniformLocation(program,"rotation");
@@ -507,7 +524,8 @@ void main(){
         float ratio=float(width)/height, ui=540*ratio;
         glViewport(0,0,width,height);
         glEnable(GL_DEPTH_TEST);glDisable(GL_BLEND);
-        glClearColor(.25,.61,.66,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        if(w.interior())glClearColor(.045,.055,.08,1);else glClearColor(.25,.61,.66,1);
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
         bool fight=w.battle.phase!=0;
         if(fight!=wasBattle||oldVolume!=w.soundLevel||oldFx!=w.battle.serial){
             sound(w.soundLevel,fight,(fight&&!wasBattle)?4:(fight&&oldFx!=w.battle.serial)?w.battle.fx:0);
@@ -515,16 +533,22 @@ void main(){
         }
         if(w.trial||fight)return arena(w,time,width,height);
         if(surfaceMap){glDeleteTextures(1,&surfaceMap);surfaceMap=0;}
-        float c=cosf(w.yaw),s=sinf(w.yaw),scale=w.zoom/5.65f;
+        float c=cosf(w.cameraYaw()),s=sinf(w.cameraYaw()),scale=w.zoom/(w.interior()?4.95f:5.65f);
         glUniform2f(rotation,c,s);
         glUniform4f(camera,w.x*.79f-.98f*s,w.z*.84f-.98f*c,scale/ratio,scale);
         glUniform2f(player,w.x,w.z);
         glUniform1i(textureMode,0);
         const auto& land=w.layout().terrain;
         if(land){
-            glUniform4f(camera,w.x*.69f-(.72f+1.10f*w.groundAt(w.x,w.z))*s,w.z*.78f-(.72f+1.10f*w.groundAt(w.x,w.z))*c,scale/ratio,scale);
+            if(w.layout().episode>=0){
+                float lead=(w.interior()?1.85f:.85f)+1.10448f*w.elevation;
+                glUniform4f(camera,w.x-lead*s,w.z-lead*c,scale/ratio,scale);
+            }else glUniform4f(camera,w.x*.69f-(.72f+1.10f*w.groundAt(w.x,w.z))*s,w.z*.78f-(.72f+1.10f*w.groundAt(w.x,w.z))*c,scale/ratio,scale);
             if(!terrain.bind(*land,env,activity))return false;
-            terrain.draw(textureMode,cutoff,w.elevation<-.5f,*land,time);
+            // The escalator spans open space. Cutting away the rails exposes the sky below.
+            if(w.layout().episode>=0&&!(w.mapId==2&&w.x<9&&w.z>53&&w.z<65))glUniform2f(cutaway,1,w.elevation);
+            terrain.draw(textureMode,cutoff,stepOffset,w.elevation<-.5f,*land,time);
+            glUniform2f(cutaway,0,0);
         }else{
             if(terrain.source){terrain.release();LOGI("terrain released");}
             batch(false);
@@ -539,11 +563,18 @@ void main(){
         float npcY=w.groundAt(n.x,n.z);
         float ground=land?w.groundAt(w.x,w.z)+.05f:!w.inside()&&fabsf(w.x-w.layout().river)<3?.08f:.026f;
         if(!land||fabsf(w.x)>2.4f)dynamic.disc(w.x,w.z,.41,land?0x936544:w.inside()?0x933537:ground>.05?0x925332:(fabsf(w.z)<1.32?0xb49261:0x488854),ground);
+        const bool city=w.layout().episode>=0;
+        if(city){
+            if(w.residentsVisible())for(auto& t:w.layout().triggers)if(t.kind==Talk){
+                dynamic.disc(t.p.x,t.p.z,.36,0x56483c,t.y+.035f);
+            }
+        }else{
         dynamic.disc(n.x,n.z,.41,w.inside()?0x933537:0xb49261,npcY+.035f);
         if(!w.line&&!w.menu){
             float y=npcY+2.12f+.07f*sinf(time*3);
             dynamic.ring(n.x,y,n.z,0,.13,.17,0xffc338,4);
             dynamic.ring(n.x,y+.17,n.z,.13,0,.17,0xfff8ad,4);
+        }
         }
         batch(true);
         glEnable(GL_BLEND);glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
@@ -551,10 +582,19 @@ void main(){
         glUniform1i(textureMode,1);
         if(land){
             glBindTexture(GL_TEXTURE_2D,textures[2]);
-            dynamic.sprite(w.x,w.z,w.yaw,ground,w.pose());
+            if(w.residentsVisible())for(auto& t:w.layout().triggers)if(t.kind==Talk)
+                dynamic.sprite(t.p.x,t.p.z,w.cameraYaw(),t.y+.04f,t.sprite);
+            auto hero=w.pose();
+            // V2 anchors already locate the feet within each raster.
+            if(city)hero.ox=hero.oy=0;
+            // Doorways have no interior geometry. Keep the facade and draw the hero over its threshold.
+            bool threshold=city&&w.action()==Leave;
+            if(threshold){batch(true);glDisable(GL_DEPTH_TEST);}
+            dynamic.sprite(w.x,w.z,w.cameraYaw(),ground,hero);
+            if(threshold){batch(true);glEnable(GL_DEPTH_TEST);}
             batch(true);glBindTexture(GL_TEXTURE_2D,textures[0]);
         }else dynamic.actor(w.x,w.z,w.yaw,ground,w.frame(time),w.direction(),w.motion());
-        dynamic.actor(n.x,n.z,w.yaw,npcY+.04f,w.data.clips[3].frame(time),w.inside()?8:9,w.data.clips[3]);
+        if(!city)dynamic.actor(n.x,n.z,w.yaw,npcY+.04f,w.data.clips[3].frame(time),w.inside()?8:9,w.data.clips[3]);
         batch(true);
         glDisable(GL_DEPTH_TEST);
         glUniform4f(camera,0,0,2/ui,-2.f/540);

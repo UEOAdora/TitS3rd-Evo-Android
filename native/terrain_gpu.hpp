@@ -45,7 +45,7 @@ struct TerrainGpu{
         LOGI("terrain ready textures=%d",int(textures.size()));
         return true;
     }
-    void draw(GLint mode,GLint cutoff,bool under,Terrain& scene,float time){
+    void draw(GLint mode,GLint cutoff,GLint stepOffset,bool under,Terrain& scene,float time){
         glBindBuffer(GL_ARRAY_BUFFER,buffer);
         for(auto& rig:scene.rigs){
             rig.update(time,scene.vertices);
@@ -57,10 +57,16 @@ struct TerrainGpu{
         for(const auto& r:source->draws){
             if(under&&r.cover)continue;
             if(r.blend){glDepthMask(GL_FALSE);glEnable(GL_BLEND);glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);}
+            if(r.cycle!=0){
+                float t=fmodf(time,fabsf(r.cycle))/fabsf(r.cycle);
+                if(r.cycle<0)t=1-t;
+                glUniform3f(stepOffset,r.delta.x*t,r.delta.y*t,r.delta.z*t);
+            }
             glUniform1f(cutoff,r.cutoff);
             glUniform1i(mode,r.image<0?2:3);
             if(r.image>=0)glBindTexture(GL_TEXTURE_2D,textures[r.image]);
             glDrawArrays(GL_TRIANGLES,r.first,r.count);
+            if(r.cycle!=0)glUniform3f(stepOffset,0,0,0);
         }
         if(under){
             glDepthMask(GL_FALSE);glEnable(GL_BLEND);glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);

@@ -36,7 +36,7 @@ struct SceneStream{
         try{
             if(!task.valid()){
                 LOGI("stream begin scene=%d",w.request);
-                task=std::async(std::launch::async,[read,name=m.model]{return std::make_shared<Terrain>(read(name));});
+                task=std::async(std::launch::async,[read,name=m.model,props=m.props]{return Content::loadModel(read,name,props);});
                 return;
             }
             if(task.wait_for(std::chrono::milliseconds(0))!=std::future_status::ready)return;
@@ -46,6 +46,8 @@ struct SceneStream{
             Content::validateTerrain(m);
             recent[m.id]=++clock;
             trim(w,limit);
+            if(!m.props.empty())LOGI("city props=%zu routes=%zu gates=%zu animated=%zu",m.props.size(),m.routes.size(),m.gates.size(),
+                size_t(std::count_if(g.draws.begin(),g.draws.end(),[](const auto& r){return r.cycle!=0;})));
             LOGI("stream ready scene=%d bytes=%zu triangles=%zu surfaces=%zu textures=%zu draws=%zu rigs=%zu",m.id,bytes(g),g.vertices.size()/3,g.ground.size(),g.images.size(),g.draws.size(),g.rigs.size());
             w.request=-1;
             if(w.pendingLoad){w.pendingLoad=false;w.notice=w.load()?3:4;}

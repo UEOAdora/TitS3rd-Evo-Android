@@ -681,7 +681,7 @@ export const PRIORITY_OPCODE_SEMANTICS = {
     confidence: 0.95,
   },
   Rand: {
-    opcode: 'Expr(0x1F)',
+    opcode: 'Expr(0x22)',
     argSpec: [],
     units: 'u16 random integer',
     blocking: false,
@@ -842,11 +842,11 @@ export function buildScenarioSemanticsOutputs(arc, byName) {
       { op: 'un', wireByte: '0x09/0x11/0x1E', payload: 'unary sym (!, -, ~)', stackEffect: 'a=pop(); push(op a)', occurrencesAcross427: exprOpFreq.get('un') ?? 0, verified: true },
       { op: 'ass', wireByte: '0x02..0x1B', payload: 'assignment sym (=, +=, -=, *=, /=, %=, &=, |=, ^=)', stackEffect: 'assigns top of stack to LHS target of Var/Attr/CharAttr/Global', occurrencesAcross427: exprOpFreq.get('ass') ?? 0, verified: true },
       { op: 'flag', wireByte: '0x1E', payload: 'u16 flagId', stackEffect: 'push(flags[flagId] ? 1 : 0)', occurrencesAcross427: exprOpFreq.get('flag') ?? 0, verified: true },
-      { op: 'rand', wireByte: '0x1F', payload: 'none', stackEffect: 'push(rand() & 0x7FFF)', occurrencesAcross427: exprOpFreq.get('rand') ?? 0, verified: true },
+      { op: 'rand', wireByte: '0x22', payload: 'none', stackEffect: 'push(rand() & 0x7FFF)', occurrencesAcross427: exprOpFreq.get('rand') ?? 0, verified: true },
       { op: 'attr', wireByte: '0x20', payload: 'u8 attrId', stackEffect: 'push(systemAttrs[attrId])', occurrencesAcross427: exprOpFreq.get('attr') ?? 0, verified: true },
       { op: 'charAttr', wireByte: '0x21', payload: 'u16 charId + u8 attrId', stackEffect: 'push(actors[charId].attrs[attrId])', occurrencesAcross427: exprOpFreq.get('charAttr') ?? 0, verified: true },
-      { op: 'global', wireByte: '0x22', payload: 'u8 globalId', stackEffect: 'push(globalVars[globalId])', occurrencesAcross427: exprOpFreq.get('global') ?? 0, verified: true },
-      { op: 'var', wireByte: '0x23', payload: 'u16 varId', stackEffect: 'push(localVars[varId])', occurrencesAcross427: exprOpFreq.get('var') ?? 0, verified: true },
+      { op: 'global', wireByte: '0x23', payload: 'u8 globalId', stackEffect: 'push(globalVars[globalId])', occurrencesAcross427: exprOpFreq.get('global') ?? 0, verified: true },
+      { op: 'var', wireByte: '0x1F', payload: 'u16 varId', stackEffect: 'push(localVars[varId])', occurrencesAcross427: exprOpFreq.get('var') ?? 0, verified: true },
       { op: 'insn', wireByte: '0x1C', payload: 'embedded query Insn (e.g. PartyCheck)', stackEffect: 'executes query instruction and pushes return value', occurrencesAcross427: exprOpFreq.get('insn') ?? 0, verified: true },
     ],
     topSystemAttrIdsAcross427Scenarios: [...attrFreq.entries()]

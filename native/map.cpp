@@ -122,6 +122,10 @@ extern "C" void android_main(android_app* app){
         owner=std::make_unique<Game>(std::move(data));
     }catch(const std::exception& e){LOGI("content error %s",e.what());ANativeActivity_finish(app->activity);return;}
     auto& game=*owner;
+    if(game.w.data.maps.at(2).episode>=0){
+        game.w.pc=game.w.data.labels.at(game.w.data.maps[2].entry);
+        game.w.budget=256;
+    }
     if(app->activity->internalDataPath)game.w.slot=std::string(app->activity->internalDataPath)+"/brook3.sav";
     LOGI("content maps=%d ops=%d trees=%d",int(game.w.data.maps.size()),int(game.w.data.code.size()),int(game.w.data.maps[0].trees.size()));
     auto* vm=app->activity->vm;
@@ -174,6 +178,11 @@ extern "C" void android_main(android_app* app){
         talking=game.w.line!=0;menuOpen=game.w.menu; t+=dt; elapsed+=dt; frames++;
         if(elapsed>.5f){
             LOGI("x=%.2f z=%.2f dist=%.2f fps=%.1f yaw=%.2f zoom=%.2f line=%d room=%d chest=%d done=%d dir=%d frame=%d menu=%d tab=%d notice=%d pc=%d fault=%d boots=%d fast=%d",game.w.x,game.w.z,game.w.travel,frames/elapsed,game.w.yaw,game.w.zoom,game.w.line,game.w.inside(),game.w.opened(),game.w.delivered(),game.w.direction(),game.w.frame(t),game.w.menu,game.w.tab,game.w.notice,game.w.pc,game.w.fault,game.w.boots,game.w.fast);
+            if(w.layout().episode>=0){
+                auto target=w.nearby();
+                LOGI("district scene=%d via=%d pos=%.2f,%.2f,%.2f target=%s pc=%d fault=%d",w.mapId,w.vars[14],w.x,w.elevation,w.z,target?target->label.c_str():"none",w.pc,w.fault);
+                LOGI("zeiss episode=%d target=%s line=%d fault=%d",w.scenario.system[66],target?target->label.c_str():"none",w.line,w.fault);
+            }
             if(w.mapId==2)LOGI("ridge pos=%.2f,%.2f height=%.2f flag=%d depth=%d line=%d pc=%d fault=%d tracks=%d count=%d atlas=%d motion=%d",w.x,w.z,w.groundAt(w.x,w.z),w.vars[5],w.depth,w.line,w.pc,w.fault,int(w.tracks.size()),w.vars[6],w.pose().index,w.moving?(w.running?2:1):0);
             auto& b=w.battle;
             if(phase&&b.squad)LOGI("squad lock=%d bow=%d heal=%d slow=%d",b.e,b.bowAT,b.healAT,b.slow);

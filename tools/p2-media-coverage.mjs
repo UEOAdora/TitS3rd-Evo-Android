@@ -708,7 +708,7 @@ Generated: \`${new Date().toISOString()}\` | Schema Version: \`${SCHEMA_VERSION}
 
 ## 1. Executive Summary — Is \`t3100\` Ready for Android Integration Testing?
 **YES — \`t3100\` (蔡斯市・市街區) meets all P0 data requirements for Android end-to-end integration testing (movement, multi-layer ground collision, 8-direction sprite rendering, NPC dialogue, interactive LookPoint, and multi-scene switching into 7 adjacent Zeiss scenes)**, subject to 2 targeted Codex engine updates:
-1. **Scenario VM**: Add \`attr\` (\`0x20\`), \`charAttr\` (\`0x21\`), and \`global\` (\`0x22\`) RPN expression atoms and boot \`t3100\` with \`system[66] = 26\` (clears \`fn[0] @782\` and unhides all 6 Zeiss NPCs!).
+1. **Scenario VM**: Verify \`attr\` (\`0x20\`), \`charAttr\` (\`0x21\`), and \`global\` (\`0x23\`) RPN expression atoms and boot \`t3100\` with \`system[66] = 26\` (clears \`fn[0] @782\` and unhides all 6 Zeiss NPCs!).
 2. **Sprite Loader**: Load \`characters/<ch>/manifest.json\` & \`clips.json\` — already corrected to **true Falcom transposed layout** (\`slot = animFrame * 8 + itcDir\`) and **Codex direction order** (\`S, SE, E, NE, N, NW, W, SW\` via \`itcDir = (6 - codexDir + 8) % 8\`).
 
 ## 2. Key Verified Numbers

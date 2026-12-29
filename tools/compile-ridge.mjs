@@ -34,6 +34,13 @@ export function compile({functions,linked,modules=[]}){
        for(const t of ops){
          if(t.op==='const'){check(id(t.value)&&t.value<=4294967295,where);code.push('n'+(t.value|0));depth++;}
          else if(t.op==='flag'||t.op==='var'){code.push((t.op==='var'?'v':'f')+flag(t.id));depth++;}
+         else if(t.op==='attr'||t.op==='global'){
+           check(id(t.id)&&t.id<=255,where);
+           code.push((t.op==='attr'?'a':'g')+t.id);depth++;
+         }else if(t.op==='charAttr'){
+           check(id(t.charId)&&t.charId<=65535&&id(t.attr)&&t.attr<=255,where);
+           code.push('c'+(t.charId*256+t.attr));depth++;
+         }
          else if(t.op==='bin'){
            check(depth>=2&&['==','!=','<','>','<=','>=','&&','&','|','+','-','^','*','/','%'].includes(t.sym),where);
            code.push(t.sym);depth--;

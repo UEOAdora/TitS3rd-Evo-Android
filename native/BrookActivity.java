@@ -102,6 +102,11 @@ public final class BrookActivity extends NativeActivity {
         panel(x-22,y-20,44,40,INK,15);
         label(text,x,y+7,20,WHITE,true);
     }
+    private static final String[] AREAS={"清溪谷","听风小屋","蔡斯市 · 市街区","蔡斯市 · 工房区","蔡斯市 · 民居","蔡斯市 · 商业区","蔡斯礼拜堂","福格尔酒馆","蔡恩拉德饭店","蔡斯市 · 宅邸"};
+    private static String location(int status){
+        int id=(status>>>17)&127;
+        return id>=2&&id<AREAS.length?AREAS[id]:AREAS[2];
+    }
     private void drawMenu(int width,int status){
         float l=width/2f-300;
         int tab=(status>>6)&7, notice=(status>>9)&7;
@@ -113,11 +118,13 @@ public final class BrookActivity extends NativeActivity {
             "队伍中有 1 名成员。",fast?"快速    每秒 42 字":"标准    每秒 15 字",
             "保存当前位置和任务，覆盖旧存档。","用已保存的进度替换当前进度。"};
         String[] actions={"",""+(boots?"卸下":"穿戴"),"",fast?"切换为标准":"切换为快速","保存到 01","读取 01"};
+        boolean city=(status&32768)!=0&&getPackageName().equals("org.local.brook.zeiss");
+        if(city){titles[0]="市街区探索";detail[0]="使用下一处切换居民和时钟调查点。";}
         String[] notes={"","保存成功","保存失败","读取成功","无存档或文件损坏"};
         canvas.drawColor(0x770c1724);
         panel(l,60,600,385,0xf3142937,22);
         label("旅途手记",l+30,104,23,GOLD,false);
-        label((status&1)!=0?"听风小屋":"清溪谷",l+208,103,16,WHITE,false);
+        label(city?location(status):(status&1)!=0?"听风小屋":"清溪谷",l+208,103,16,WHITE,false);
         key(l+557,93,"×");
         panel(l+201,128,376,285,0xff203d4c,15);
         for(int i=0;i<tabs.length;i++){
@@ -279,40 +286,54 @@ public final class BrookActivity extends NativeActivity {
         panel(22,20,228,64,INK,15);
         panel(35,35,4,34,GOLD,2);
         boolean ridge=(status&32768)!=0;
-        label(ridge?"栖风岛":inside?"听风小屋":"清溪谷",49,47,18,WHITE,false);
-        label(ridge?((status&65536)!=0?"去西岸渡口，或点返回":"沿斜桥向东，找小满"):done?"铜铃已归还":(status&2)!=0?"把铜铃送回西边的小屋":"过桥寻找铜铃",49,70,14,GOLD,false);
+        boolean preview=getPackageName().equals("org.local.brook.zeiss");
+        boolean city=preview&&ridge;
+        int area=(status>>>17)&127;
+        boolean neighbor=city&&area>2;
+        int dest=status>>>24;
+        String hint=dest>2&&dest<AREAS.length?"前往 "+AREAS[dest]:"点击进入相邻区域";
+        label(city?location(status):ridge?"栖风岛":inside?"听风小屋":"清溪谷",49,47,18,WHITE,false);
+        label(city?(action==4?(neighbor?"从此处返回市街区":area==2?hint:"点击查看目的地"):action==3?"点击调查阅读铭牌":area==9?"探索宅邸，点出口定位":"靠近居民后点对话"):ridge?((status&65536)!=0?"去西岸渡口，或点返回":"沿斜桥向东，找小满"):done?"铜铃已归还":(status&2)!=0?"把铜铃送回西边的小屋":"过桥寻找铜铃",49,70,14,GOLD,false);
         if(line==0){
             panel(266,22,72,60,INK,15);
             label("菜单",302,58,17,WHITE,true);
             int vol=(status>>12)&3;
-            panel(135,146,92,44,INK,13);
-            label("四人",181,174,17,GOLD,true);
+
             panel(22,146,104,44,INK,13);
-            label(ridge?"返回":"栖风岛",74,174,17,GOLD,true);
+            label(neighbor?"回市街":ridge?"返回":preview?"蔡斯市":"栖风岛",74,174,17,GOLD,true);
+            if(!neighbor||area!=9){
             panel(22,94,104,44,INK,13);
-            label((status&16384)!=0?"再战":"试炼",74,122,17,GOLD,true);
+            label(city?"下一处":(status&16384)!=0?"再战":"试炼",74,122,17,GOLD,true);
+            }
+            if(!neighbor){
+            panel(135,146,92,44,INK,13);
+            label(city?"扶梯":"四人",181,174,17,GOLD,true);
             panel(236,94,102,44,INK,13);
-            label("组队",287,122,17,GOLD,true);
+            label(city?"城门":"组队",287,122,17,GOLD,true);
+            }
             panel(135,94,92,44,INK,13);
-            label(vol==0?"静音":"音量  "+vol,181,122,14,WHITE,true);
+            label(neighbor?"出口":city?"路口":vol==0?"静音":"音量  "+vol,181,122,city?17:14,city?GOLD:WHITE,true);
             key(width-290,50,"L");key(width-238,50,"R");
             key(width-172,50,"−");key(width-120,50,"+");
-            String[] actions={"互动","对话","开箱","进屋",ridge?"乘船":"出门"};
+            String[] actions={"互动","对话","开箱",city?"调查":"进屋",neighbor?"出门":city?(area==2?"进入":"查看"):ridge?"乘船":"出门"};
             panel(width-124,277,76,76,action==0?INK:0xff116659,38);
             label(action==2&&(status&2)!=0?"查看":actions[action],width-86,321,17,action==0?WHITE:GOLD,true);
         }else{
             float left=Math.max(24,(width-752)/2f), w=width-2*left;
             panel(left,350,w,164,0xf5102131,21);
-            panel(left+19,372,118,118,0xfff5c484,22);
             int row=(line==2||line==3)?0:8;
+            if(!city){
+            panel(left+19,372,118,118,0xfff5c484,22);
             canvas.drawBitmap(atlas,new Rect(13,row*96,83,row*96+70),new RectF(left+19,372,left+137,490),pen);
-            label(line>=8?speakers.get(line-8):row==0?"旅人":"小满",left+162,393,19,GOLD,false);
+            }
+            float inset=city?32:162;
+            label(line>=8?speakers.get(line-8):row==0?"旅人":"小满",left+inset,393,19,GOLD,false);
             int n=0,j=0;
             String msg=lines.get(line);
-            int per=Math.max(1,(int)((w-190)/20));
+            int per=Math.max(1,(int)((w-inset-28)/20));
             while(n<Math.min(progress,msg.length())){
                 int end=Math.min(n+per,Math.min(progress,msg.length()));
-                label(msg.substring(n,end),left+162,429+28*j++,19,WHITE,false);n=end;
+                label(msg.substring(n,end),left+inset,429+28*j++,19,WHITE,false);n=end;
             }
             label(progress>=msg.length()?"轻触继续  ›":"轻触显示全文",left+w-82,494,13,GOLD,true);
         }

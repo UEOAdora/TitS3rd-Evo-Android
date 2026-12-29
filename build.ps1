@@ -3,7 +3,7 @@ param(
  [string]$SdkRoot=$env:ANDROID_SDK_ROOT,
  [string]$NdkRoot=$env:NDK_ROOT,
  [string]$JavaHome=$env:JAVA_HOME,
- [string]$Tools, [string]$Platform, [string]$FrameSource
+ [string]$Tools, [string]$Platform, [string]$FrameSource,[switch]$Zeiss,[string]$DistrictRoot
 )
 $ErrorActionPreference='Stop'
 if(!$SdkRoot){$SdkRoot=$env:ANDROID_HOME}
@@ -19,9 +19,10 @@ $env:NDK_ROOT=(Resolve-Path -LiteralPath $NdkRoot).Path
 $JavaHome=(Resolve-Path -LiteralPath $JavaHome).Path
 $Platform=(Resolve-Path -LiteralPath $Platform).Path
 $Tools=(Resolve-Path -LiteralPath $Tools).Path
+if($DistrictRoot){$Zeiss=$true;$DistrictRoot=(Resolve-Path -LiteralPath $DistrictRoot).Path}
 if($FrameSource){$FrameSource=(Resolve-Path -LiteralPath $FrameSource).Path}
 Push-Location $PSScriptRoot
 try {
  & ./tools/build-map.ps1
- & ./tools/package-map.ps1 -JavaHome $JavaHome -Tools $Tools -Platform $Platform -FrameSource $FrameSource
+ & ./tools/package-map.ps1 -JavaHome $JavaHome -Tools $Tools -Platform $Platform -FrameSource $FrameSource -Zeiss:$Zeiss -DistrictRoot $DistrictRoot
 } finally { Pop-Location; $env:NDK_ROOT=$old }
