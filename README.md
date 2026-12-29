@@ -2,6 +2,22 @@
 
 仓库包含可独立运行的原创演示、C++17 / OpenGL ES 引擎、输入与剧情测试、标准 PSARC 读取和 V2 数据校验工具。默认 APK 运行溪谷演示。独立测试包可直接进入蔡斯市街区，完整游戏流程尚未接入。游戏包、导出目录、签名私钥和 SDK 均留在本地。
 
+## 从本地换机包恢复
+
+Windows x64 需安装 Git、PowerShell 7.4+、Node.js 24 和 npm。将本地换机包中的两个 tar 文件放在同一空目录。从该目录先克隆再解包。不要在已有开发目录覆盖解包。工具链包超过 4 GiB，移动硬盘请用 NTFS 或 exFAT。
+
+```powershell
+git clone https://github.com/UEOAdora/TitS3rd-Evo-Android.git
+tar.exe -xf Brook-assets.tar
+tar.exe -xf Brook-toolchain.tar
+Set-Location TitS3rd-Evo-Android
+npm ci --ignore-scripts
+npm test
+./tools/build-local.ps1 -Zero -District
+```
+
+输出为 `build/Brook-Zero.apk` 与 `build/Brook-Zeiss.apk`。只构建第零话时保留 -Zero 即可。资源包恢复仓库内的 `build/readable-assets` 和仓库旁的 `unpacked/data/data_3rd`。工具链包恢复仓库旁的 `.toolchain`。这两个包只在本地保存。当前构建无需 data0。模拟器与 adb 另装。若要覆盖原安装，请在首次构建前单独安全迁移仓库内的 `build/pad-debug.p12`。模拟器存档需另行迁移。
+
 ## 在另一台电脑构建
 
 本次基线使用 Windows x64、PowerShell 7.4+、Node.js 24.14.0、Microsoft OpenJDK 21.0.3、Android SDK Platform 35、Build Tools 35.0.0 和 NDK 21.4.7075529。通过 Android SDK Manager 安装对应版本，设置 JAVA_HOME 和 ANDROID_SDK_ROOT。NDK 默认从 SDK 的 ndk 子目录查找，也可以设置 NDK_ROOT。Git、Node 和 npm 需在 PATH 中。
@@ -15,7 +31,7 @@ npm test
 ./tools/verify-apk.ps1
 ```
 
-无资源时 41 项通过，8 项需要 V2 数据的测试跳过。构建输出为 `build/Brook.apk`，包名 org.local.brook，arm64-v8a，最低 API 24。构建脚本自动验证 APK 签名。校验脚本对比默认演示包除 META-INF 外的 23 项 SHA-256。该清单保留 0.7 原始版本基准，修改原生 VM 后 libbrook.so 的哈希会变化。工具链版本变化也可能导致差异。每台电脑首次构建会生成独立调试签名，整包哈希会变化，覆盖安装需要相同签名。请妥善保存本地密钥。
+未提供本地资源时，相关集成测试会跳过。构建输出为 `build/Brook.apk`，包名 org.local.brook，arm64-v8a，最低 API 24。构建脚本自动验证 APK 签名。校验脚本对比默认演示包除 META-INF 外的 23 项 SHA-256。该清单保留 0.7 原始版本基准，修改原生 VM 后 libbrook.so 的哈希会变化。工具链版本变化也可能导致差异。每台电脑首次构建会生成独立调试签名，整包哈希会变化，覆盖安装需要相同签名。请妥善保存本地密钥。
 
 可用 `./build.ps1 -SdkRoot D:\Android\Sdk -JavaHome D:\jdk-21` 指定路径。分开安装时另传 -NdkRoot、-Tools（含 aapt2.exe）和 -Platform（android.jar 文件）。雷电需支持 ARM64，按实际 adb 设备号执行以下示例。test-ridge.ps1 和 test-zeiss.ps1 支持 16:9 横屏，其余自动操作脚本要求 2560×1440，建议用独立测试实例。
 
@@ -27,7 +43,7 @@ adb -s emulator-5554 install -r build/Brook.apk
 
 ## 换机携带哪份数据
 
-**优先携带完整的 build/readable-assets 文件夹**，根目录应有 runtime-manifest.json、ENGINE_HANDOFF_V2.md 和 test-scene 等。可放在任意位置。执行以下命令就地检查，输入目录保持只读。
+**单独校验 V2 时可使用完整的 build/readable-assets 文件夹**，根目录应有 runtime-manifest.json、ENGINE_HANDOFF_V2.md 和 test-scene 等。可放在任意位置。执行以下命令就地检查，输入目录保持只读。
 
 ```powershell
 npm run resources -- "D:\GameData\readable-assets"
